@@ -90,6 +90,16 @@ struct TinyGsmTcpConfigPreset {
   static constexpr size_t kMinFreeTxBuffer = minFreeTxBuffer;
 };
 
+// TinyGsmMin binds this member by reference. C++11 requires a definition
+// when a static constexpr member is odr-used, even with an in-class initializer.
+template <TinyGsmTcpBufferMode bufferMode, TinyGsmTcpMuxMode muxMode,
+          uint8_t muxCount, size_t sendMaxSize, int connectTimeoutS,
+          int stopTimeoutS, int sendTimeoutS, int retransmissionTimeoutS,
+          size_t minFreeTxBuffer>
+constexpr size_t TinyGsmTcpConfigPreset<
+    bufferMode, muxMode, muxCount, sendMaxSize, connectTimeoutS, stopTimeoutS,
+    sendTimeoutS, retransmissionTimeoutS, minFreeTxBuffer>::kSendMaxSize;
+
 // Forward declaration of the GSM Client class so it can be friended.
 template <class modemType, class tcpConfig>
 class GsmClient;
