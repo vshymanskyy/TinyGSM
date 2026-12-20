@@ -1,6 +1,6 @@
 // Host regression for the production SMS mixin. No modem or network is used.
-#include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <mixins/TinyGsmSMS.tpp>
 
 extern "C" void          delay(unsigned long) {}
@@ -58,30 +58,44 @@ class Modem : public TinyGsmSMS<Modem> {
   }
 };
 
+// Unlike assert, keep both sends and checks active with NDEBUG.
+static void check(bool ok, const char* step) {
+  if (!ok) {
+    fprintf(stderr, "SMS check failed: %s\n", step);
+    exit(1);
+  }
+}
+
 int main() {
   const uint16_t unicode[] = {0x03A9};
   const char*    longMessage =
       "01234567890123456789012345678901234567890123456789"
       "01234567890123456789012345678901234567890123456789";
   Modem modem;
-  assert(modem.sendSMS("12345", longMessage));
-  assert(modem.coding == 0);
-  assert(modem.sendSMS_UTF16("12345", unicode, 1));
-  assert(modem.coding == 8);
-  assert(modem.stream.bytes == String("03A9") + static_cast<char>(0x1a));
-  const bool sent = modem.sendSMS("12345", longMessage);
+  check(modem.sendSMS("12345", longMessage) && modem.coding == 0,
+        "initial GSM");
+  check(modem.sendSMS_UTF16("12345", unicode, 1) && modem.coding == 8,
+        "initial UTF-16");
+  check(modem.stream.bytes == String("03A9") + static_cast<char>(0x1a),
+        "UTF-16 payload");
+
+  modem.commands.bytes = "";
+  const bool sent      = modem.sendSMS("12345", longMessage);
   if (!sent || modem.coding != 0) {
     fprintf(stderr, "GSM send after UTF-16: sent=%d, DCS=%d (expected 1,0)\n",
             sent, modem.coding);
     return 1;
   }
-  assert(modem.stream.bytes == String(longMessage) + static_cast<char>(0x1a));
-  assert(modem.sendSMS_UTF16("12345", unicode, 1));
-  assert(modem.coding == 8);
-  assert(modem.sendSMS("12345", "short"));
-  assert(modem.coding == 0);
+  check(modem.commands.bytes ==
+            "+CMGF=1\n+CSCS=\"GSM\"\n+CSMP=17,167,0,0\n+CMGS=\"12345\"\n",
+        "restore GSM coding before the message prompt");
+  check(modem.stream.bytes == String(longMessage) + static_cast<char>(0x1a),
+        "GSM payload");
+  check(modem.sendSMS_UTF16("12345", unicode, 1) && modem.coding == 8,
+        "second UTF-16");
+  check(modem.sendSMS("12345", "short") && modem.coding == 0, "short GSM");
   modem.prompt = false;
-  assert(!modem.sendSMS("12345", "not sent"));
-  assert(modem.stream.bytes.length() == 0);
+  check(!modem.sendSMS("12345", "not sent"), "rejected prompt");
+  check(modem.stream.bytes.length() == 0, "no payload after rejection");
   puts("SMS encoding transition and rejected-prompt checks passed");
 }
