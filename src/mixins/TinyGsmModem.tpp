@@ -1096,8 +1096,9 @@ class TinyGsmModem {
 
     if (!streamGetLength(buf, numChars, timeout_ms)) { return -9999.0F; }
 
-    float   result   = 0.0F;
-    uint8_t decimals = 0;
+    float   result   = 0.0F;  // value of the digits before the '.'
+    float   fraction = 0.0F;  // value of the digits after the '.'
+    float   scale    = 1.0F;  // power of ten to divide the fraction by
     bool    negative = false;
     bool    decimal  = false;
     uint8_t i        = 0;
@@ -1121,13 +1122,17 @@ class TinyGsmModem {
 
       if (c == '.') {
         decimal = true;
+      } else if (decimal) {
+        fraction = fraction * 10.0F + (c - '0');
+        scale *= 10.0F;
       } else {
-        result = result * 10.0F + c - '0';
-        if (decimal) { ++decimals; }
+        result = result * 10.0F + (c - '0');
       }
     }
 
-    while (decimals--) { result *= 0.1F; }
+    // Add the fraction last. Collecting all of the digits of a coordinate in
+    // one float would need more than the 24 bits of precision that it has.
+    result += fraction / scale;
 
     return negative ? -result : result;
   }
@@ -1161,8 +1166,9 @@ class TinyGsmModem {
 
     if (!bytesRead) { return -9999.0F; }
 
-    float   result   = 0.0F;
-    uint8_t decimals = 0;
+    float   result   = 0.0F;  // value of the digits before the '.'
+    float   fraction = 0.0F;  // value of the digits after the '.'
+    float   scale    = 1.0F;  // power of ten to divide the fraction by
     bool    negative = false;
     bool    decimal  = false;
     uint8_t i        = 0;
@@ -1186,13 +1192,17 @@ class TinyGsmModem {
 
       if (c == '.') {
         decimal = true;
+      } else if (decimal) {
+        fraction = fraction * 10.0F + (c - '0');
+        scale *= 10.0F;
       } else {
-        result = result * 10.0F + c - '0';
-        if (decimal) { ++decimals; }
+        result = result * 10.0F + (c - '0');
       }
     }
 
-    while (decimals--) { result *= 0.1F; }
+    // Add the fraction last. Collecting all of the digits of a coordinate in
+    // one float would need more than the 24 bits of precision that it has.
+    result += fraction / scale;
 
     return negative ? -result : result;
   }
